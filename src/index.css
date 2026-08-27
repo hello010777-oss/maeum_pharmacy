@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'KyoboHandwriting2019';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/KyoboHand.woff') format('woff');
+  font-weight: normal;
+  font-display: swap;
+}
+
+@layer base {
+  *, ::before, ::after {
+    font-family: 'KyoboHandwriting2019', -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: 'KyoboHandwriting2019', -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background-color: #FFF9ED;
+    color: #4B2C20;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  button, input, textarea, select {
+    touch-action: manipulation;
+  }
+}
+
+@media (max-width: 640px) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}
+
+/* Custom dashed fold and cut lines */
+.cut-line {
+  background-image: repeating-linear-gradient(to right, #94a3b8 0, #94a3b8 6px, transparent 6px, transparent 12px);
+}
+.fold-line {
+  background-image: repeating-linear-gradient(to right, #cbd5e1 0, #cbd5e1 3px, transparent 3px, transparent 6px);
+}
+.cut-line-v {
+  background-image: repeating-linear-gradient(to bottom, #94a3b8 0, #94a3b8 6px, transparent 6px, transparent 12px);
+}
+.fold-line-v {
+  background-image: repeating-linear-gradient(to bottom, #cbd5e1 0, #cbd5e1 3px, transparent 3px, transparent 6px);
+}
+
+/* Print specific styles */
+@media print {
+  body {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+  
+  .print-only {
+    display: block !important;
+  }
+
+  .print-container {
+    width: 100% !important;
+    max-width: 297mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 5mm;
+  }
+}
