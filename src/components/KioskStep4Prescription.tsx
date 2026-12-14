@@ -18,7 +18,9 @@ import {
   Volume2, 
   Edit3,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  ShoppingCart,
+  Coins
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playButtonClickSound, playCelebrationSound, speakText } from '../utils/audio';
@@ -48,6 +50,36 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
 }) => {
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [showItemLibrary, setShowItemLibrary] = useState<boolean>(false);
+  const [cartCounts, setCartCounts] = useState<Record<string, number>>({});
+
+  const getMedicinePrice = (item: PrescriptionItem): number => {
+    if (typeof item.price === 'number' && item.price >= 0) return item.price;
+    switch (item.category) {
+      case 'candy':
+        return 500;
+      case 'hug':
+        return 400;
+      case 'word':
+        return 300;
+      case 'play':
+        return 1000;
+      case 'action':
+      default:
+        return 700;
+    }
+  };
+
+  const formatPrice = (price: number) => `${price.toLocaleString('ko-KR')}원`;
+
+  const cartTotal = diagnosis.prescriptions.reduce((sum, item) => {
+    const count = cartCounts[item.id] || 0;
+    return sum + getMedicinePrice(item) * count;
+  }, 0);
+
+  const cartItemCount = Object.values(cartCounts).reduce<number>(
+    (sum, count) => sum + Number(count),
+    0
+  );
 
   // Initialize prescription if not set
   useEffect(() => {
@@ -76,6 +108,7 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
     playButtonClickSound(config.soundEnabled);
     const generated = createDiagnosisFromSymptom(symptom, patient, config);
     setDiagnosis(generated);
+    setCartCounts({});
   };
 
   const handleAddPresetMedicine = (item: PrescriptionItem) => {
@@ -84,7 +117,11 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
       ...prev,
       prescriptions: [
         ...prev.prescriptions,
-        { ...item, id: `pres-${Date.now()}-${Math.random()}` },
+        {
+          ...item,
+          id: `pres-${Date.now()}-${Math.random()}`,
+          price: item.price ?? getMedicinePrice(item),
+        },
       ],
     }));
     setShowItemLibrary(false);
@@ -92,16 +129,21 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
 
   const handleRemovePrescription = (id: string) => {
     playButtonClickSound(config.soundEnabled);
+    setCartCounts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     setDiagnosis((prev) => ({
       ...prev,
       prescriptions: prev.prescriptions.filter((p) => p.id !== id),
     }));
   };
 
-  const handleUpdatePrescription = (
+  const handleUpdatePrescription = <K extends keyof PrescriptionItem>(
     index: number,
-    field: keyof PrescriptionItem,
-    value: string
+    field: K,
+    value: PrescriptionItem[K]
   ) => {
     const newPres = [...diagnosis.prescriptions];
     newPres[index] = {
@@ -109,6 +151,24 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
       [field]: value,
     };
     setDiagnosis((prev) => ({ ...prev, prescriptions: newPres }));
+  };
+
+  const handleQuantityChange = (id: string, quantity: number) => {
+    playButtonClickSound(config.soundEnabled);
+    setCartCounts((prev) => {
+      const next = { ...prev };
+      if (quantity <= 0) {
+        delete next[id];
+      } else {
+        next[id] = quantity;
+      }
+      return next;
+    });
+  };
+
+  const handleClearCart = () => {
+    playButtonClickSound(config.soundEnabled);
+    setCartCounts({});
   };
 
   const handleReadAloud = () => {
@@ -166,6 +226,58 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
             <RotateCcw className="w-3.5 h-3.5 text-[#FF8B13]" />
             <span>기본 처방으로 복원</span>
           </button>
+        </div>
+
+        {/* Pharmacy Play Register */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#FFF4E6] border-2 border-[#FFD8A8] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#FFD93D] text-[#8B4513] flex items-center justify-center shadow-xs">
+                <ShoppingCart className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-sm sm:text-base font-black text-[#D9480F]">
+                  마음약국 계산대 놀이
+                </div>
+                <p className="text-[11px] sm:text-xs font-bold text-[#8B4513]">
+                  아래 약마다 수량을 선택하면 금액이 자동으로 계산돼요.
+                </p>
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl border-2 border-[#FFD8A8] px-4 py-2 text-right shadow-xs">
+              <div className="text-[11px] font-black text-[#8B4513]">
+                담은 약 {cartItemCount}개
+              </div>
+              <div className="text-2xl font-black text-[#E63946] tracking-tight">
+                {formatPrice(cartTotal)}
+              </div>
+            </div>
+          </div>
+
+          {cartItemCount > 0 && (
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between bg-white/70 rounded-xl border border-[#FFD8A8] p-3">
+              <div className="flex flex-wrap gap-1.5">
+                {diagnosis.prescriptions
+                  .filter((item) => cartCounts[item.id] > 0)
+                  .map((item) => (
+                    <span
+                      key={item.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#FFF9ED] border border-[#FFEBB7] px-2.5 py-1 text-[11px] font-black text-[#8B4513]"
+                    >
+                      <Coins className="w-3 h-3 text-[#FF8B13]" />
+                      {item.name} x {cartCounts[item.id]}
+                    </span>
+                  ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleClearCart}
+                className="self-start sm:self-center px-3 py-1.5 rounded-xl bg-white text-[#D9480F] border border-[#FFD8A8] text-xs font-black hover:bg-[#FFF4E6] cursor-pointer"
+              >
+                계산 초기화
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Main Diagnosis, Worry & Solution Container */}
@@ -322,7 +434,7 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
                         )}
                       </div>
                       <div className="text-[10px] text-[#8B4513] font-bold line-clamp-1">
-                        💊 {item.dosage} | {item.usage}
+                        💊 {item.dosage} | {formatPrice(getMedicinePrice(item))}
                       </div>
                     </button>
                   );
@@ -347,6 +459,7 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
                     <input
                       type="text"
                       value={p.name}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) => handleUpdatePrescription(idx, 'name', e.target.value)}
                       placeholder="약품명 (예: 용기 쑥쑥 비타민 사탕 1정)"
                       className="w-full font-black text-sm sm:text-base text-[#4B2C20] bg-white px-2.5 py-1 rounded-lg border border-[#FFEBB7] focus:outline-none focus:ring-2 focus:ring-[#FFD93D]"
@@ -355,7 +468,10 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => handleRemovePrescription(p.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemovePrescription(p.id);
+                    }}
                     className="p-1.5 text-[#E63946] hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                     title="이 약 삭제"
                   >
@@ -372,6 +488,7 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
                     </label>
                     <select
                       value={p.dosage || '1회 1정'}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) => handleUpdatePrescription(idx, 'dosage', e.target.value)}
                       className="w-full bg-[#FFF9ED] text-xs font-bold text-[#E63946] p-1.5 rounded-lg border border-[#FFEBB7] focus:outline-none"
                     >
@@ -384,12 +501,13 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
                   </div>
 
                   {/* Timing & Usage selection */}
-                  <div className="sm:col-span-8 bg-white p-2 rounded-xl border border-[#FFEBB7] space-y-1">
+                  <div className="sm:col-span-5 bg-white p-2 rounded-xl border border-[#FFEBB7] space-y-1">
                     <div className="flex items-center justify-between">
                       <label className="text-[10px] font-black text-[#8B4513] block">
                         복용법 및 타이밍 (선택/수정):
                       </label>
                       <select
+                        onClick={(e) => e.stopPropagation()}
                         onChange={(e) => {
                           if (e.target.value) {
                             handleUpdatePrescription(idx, 'timing', e.target.value);
@@ -411,10 +529,55 @@ export const KioskStep4Prescription: React.FC<KioskStep4PrescriptionProps> = ({
                     <input
                       type="text"
                       value={p.usage}
+                      onClick={(e) => e.stopPropagation()}
                       onChange={(e) => handleUpdatePrescription(idx, 'usage', e.target.value)}
                       placeholder="복용법 (예: 친구에게 다정하게 건네며 안아주기)"
                       className="w-full text-xs font-bold text-[#4B2C20] bg-[#FFF9ED] p-1.5 rounded-lg border border-[#FFEBB7] focus:outline-none"
                     />
+                  </div>
+
+                  {/* Price for pharmacy play */}
+                  <div className="sm:col-span-3 bg-white p-2 rounded-xl border border-[#FFEBB7] space-y-1">
+                    <label className="text-[10px] font-black text-[#8B4513] block">
+                      가격:
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        step={100}
+                        value={getMedicinePrice(p)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          handleUpdatePrescription(
+                            idx,
+                            'price',
+                            Math.max(0, Number(e.target.value) || 0)
+                          )
+                        }
+                        className="w-full bg-[#FFF9ED] text-xs font-black text-[#E63946] p-1.5 rounded-lg border border-[#FFEBB7] focus:outline-none"
+                      />
+                      <span className="text-[10px] font-black text-[#8B4513]">원</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <label className="text-[10px] font-black text-[#8B4513]">
+                        수량:
+                      </label>
+                      <select
+                        value={cartCounts[p.id] || 0}
+                        onChange={(e) => handleQuantityChange(p.id, Number(e.target.value))}
+                        className="flex-1 bg-[#FFF9ED] text-xs font-black text-[#E63946] p-1.5 rounded-lg border border-[#FFEBB7] focus:outline-none"
+                      >
+                        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((qty) => (
+                          <option key={qty} value={qty}>
+                            {qty}개
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="text-[10px] font-black text-[#FF8B13] text-right">
+                      소계 {formatPrice(getMedicinePrice(p) * (cartCounts[p.id] || 0))}
+                    </div>
                   </div>
                 </div>
               </div>

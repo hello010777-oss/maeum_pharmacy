@@ -29,6 +29,28 @@ export const MedicineBagFoldable: React.FC<MedicineBagFoldableProps> = ({
   const worryText = diagnosis.worryDetail || symptom.detail || diagnosis.diseaseName || '마음이 속상하고 답답해요';
   const solutionText = diagnosis.solutionText || diagnosis.solutionSteps?.[0] || '내 마음을 차분히 달래주고 친구와 따뜻하게 대화하기';
   const stampText = config.stampText?.trim();
+  const getMedicinePrice = (category: string, price?: number): number => {
+    if (typeof price === 'number' && price >= 0) return price;
+    switch (category) {
+      case 'candy':
+        return 500;
+      case 'hug':
+        return 400;
+      case 'word':
+        return 300;
+      case 'play':
+        return 1000;
+      case 'action':
+      default:
+        return 700;
+    }
+  };
+  const formatPrice = (price: number) => `${price.toLocaleString('ko-KR')}원`;
+  const medicinePrices = diagnosis.prescriptions.map((item) => ({
+    ...item,
+    price: getMedicinePrice(item.category, item.price),
+  }));
+  const totalMedicinePrice = medicinePrices.reduce((sum, item) => sum + item.price, 0);
 
   return (
     <div className="w-full max-w-[285mm] mx-auto bg-white text-[#1e293b] select-none font-sans p-2 sm:p-4 print:p-0">
@@ -161,23 +183,62 @@ export const MedicineBagFoldable: React.FC<MedicineBagFoldableProps> = ({
           {/* 3. RIGHT PANEL - FRONT OF ENVELOPE (125mm x 174mm) */}
           <div className="w-[125mm] h-[174mm] flex-shrink-0 border-t-[1.2px] border-r-[1.2px] border-b-[1.2px] border-[#64748b] bg-white p-4 sm:p-5 flex flex-col justify-between relative box-border">
             
-            {/* 1) Top Pharmacy Cross & Title */}
-            <div className="text-center pt-0.5">
-              {/* Blue Medical Cross with '약' */}
-              <div className="inline-flex items-center justify-center mb-0.5">
-                <div className="relative w-8 h-8 flex items-center justify-center">
-                  <div className="absolute w-2.5 h-8 bg-[#0072CE]" />
-                  <div className="absolute w-8 h-2.5 bg-[#0072CE]" />
-                  <span className="relative z-10 text-xs font-black text-white leading-none">
-                    약
-                  </span>
+            {/* 1) Top Pharmacy Cross, Title & Receipt */}
+            <div className="grid grid-cols-[1fr_42mm] gap-2 items-start pt-0.5">
+              <div className="text-center">
+                {/* Blue Medical Cross with '약' */}
+                <div className="inline-flex items-center justify-center mb-0.5">
+                  <div className="relative w-8 h-8 flex items-center justify-center">
+                    <div className="absolute w-2.5 h-8 bg-[#0072CE]" />
+                    <div className="absolute w-8 h-2.5 bg-[#0072CE]" />
+                    <span className="relative z-10 text-xs font-black text-white leading-none">
+                      약
+                    </span>
+                  </div>
                 </div>
+
+                {/* Big Bold Title: 내복약 */}
+                <h1 className="text-2xl sm:text-3xl font-black text-[#0072CE] tracking-[0.25em] pl-[0.25em] my-0.5">
+                  내 복 약
+                </h1>
               </div>
 
-              {/* Big Bold Title: 내복약 */}
-              <h1 className="text-2xl sm:text-3xl font-black text-[#0072CE] tracking-[0.25em] pl-[0.25em] my-0.5">
-                내 복 약
-              </h1>
+              <div className="border-2 border-[#19A7B8] bg-[#E9FCFF] text-[#075E68] text-[8.5px] leading-tight shadow-xs">
+                <div className="bg-[#19A7B8] text-white text-center font-black py-0.5">
+                  약제비 계산서·영수증
+                </div>
+                <div className="p-1 space-y-0.5">
+                  <div className="flex justify-between border-b border-[#19A7B8]/40 pb-0.5">
+                    <span className="font-black">영수증번호</span>
+                    <span>{prescriptionId.replace('RX-', '')}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>환자</span>
+                    <span className="font-black truncate max-w-[23mm]">{patient.studentName || '어린이'}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>조제일</span>
+                    <span>{year}.{month}.{day}</span>
+                  </div>
+                  <div className="border-t border-[#19A7B8]/40 pt-0.5 space-y-0.5">
+                    {medicinePrices.slice(0, 3).map((item, idx) => (
+                      <div key={item.id || idx} className="flex justify-between gap-1">
+                        <span className="truncate max-w-[23mm]">{item.name}</span>
+                        <span className="font-black flex-shrink-0">{formatPrice(item.price)}</span>
+                      </div>
+                    ))}
+                    {medicinePrices.length > 3 && (
+                      <div className="text-right font-bold text-[#075E68]/80">
+                        외 {medicinePrices.length - 3}종
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex justify-between border-t-2 border-[#19A7B8] pt-0.5 text-[10px]">
+                    <span className="font-black">합계</span>
+                    <span className="font-black">{formatPrice(totalMedicinePrice)}</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* 2) Patient Name Underline & Worry Badge on Front */}
@@ -270,7 +331,7 @@ export const MedicineBagFoldable: React.FC<MedicineBagFoldableProps> = ({
                     <span className="text-[8px] text-slate-500 font-bold">1회 분량 준수</span>
                   </div>
                   <div className="space-y-1">
-                    {diagnosis.prescriptions.slice(0, 3).map((p, idx) => (
+                    {medicinePrices.slice(0, 3).map((p, idx) => (
                       <div
                         key={idx}
                         className="bg-[#0072CE]/5 px-1.5 py-1 rounded border border-[#0072CE]/20 text-[9.5px] space-y-0.5 text-left"
@@ -280,9 +341,14 @@ export const MedicineBagFoldable: React.FC<MedicineBagFoldableProps> = ({
                             <span className="text-[#0072CE]">💊</span>
                             <span className="truncate max-w-[50mm]">{p.name}</span>
                           </div>
-                          <span className="text-[9px] font-black text-[#0072CE] flex-shrink-0">
-                            {p.dosage || '1회 1정'}
-                          </span>
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-[9px] font-black text-[#0072CE]">
+                              {p.dosage || '1회 1정'}
+                            </div>
+                            <div className="text-[8px] font-black text-[#E63946]">
+                              {formatPrice(p.price)}
+                            </div>
+                          </div>
                         </div>
                         {p.usage && (
                           <div className="text-[8.5px] text-slate-600 font-bold pl-3.5 leading-tight break-keep">

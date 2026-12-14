@@ -6,6 +6,7 @@ export interface PrescriptionItem {
   timing: string;
   icon?: string;
   dosage?: string;
+  price?: number;
 }
 
 export interface HeartDiagnosis {
